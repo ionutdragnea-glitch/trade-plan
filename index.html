@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<!-- The trades from TrendQuant's Journal, for the person placing the orders.
+     One file, no libraries. The data is a separate encrypted file written by
+     app/phone.py; the key is the part of the link after "#". -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com">
+<meta name="theme-color" content="#1d4a8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trades">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Trades</title>
+<style>
+:root {
+  --ink: #ffffff;
+  --ink-2: #d3e3f3;
+  --line: rgba(190, 224, 255, 0.26);
+  --glass: rgba(255, 255, 255, 0.09);
+  --glass-2: rgba(8, 18, 40, 0.28);
+  --cyan: #7ceaf0;
+  --blue: #62b4f2;
+  --good: #82e8b4;
+  --warn: #ffd68a;
+  --bad: #ffa3ad;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: #1b2341; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--ink);
+  font: 400 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+/* the light sits on its own fixed layer: background-attachment: fixed is broken on iOS */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(120% 46% at 0% 0%, #2459b8 0%, transparent 70%),
+    radial-gradient(110% 44% at 100% 3%, #14797f 0%, transparent 70%),
+    linear-gradient(180deg, #1c4a80 0%, #1f3a61 34%, #1d2a4a 68%, #271f40 100%);
+}
+main { max-width: 520px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 48px); }
+h1, h2, h3, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+.top { display: flex; align-items: center; min-height: 48px; }
+.top svg { flex: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; }
+.icon-btn { margin-left: auto; width: 48px; height: 48px; margin-right: -10px; border: 0;
+  background: none; display: grid; place-items: center; border-radius: 50%; }
+.icon-btn.back { margin: 0 4px 0 -12px; }
+.busy svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.fresh { font-size: 14px; color: var(--ink-2); margin: 2px 0 20px; }
+
+.card { background: var(--glass); border: 1px solid var(--line); border-radius: 18px;
+  padding: 20px; margin-bottom: 16px; }
+.label { font-size: 15px; color: var(--ink-2); }
+.section { font-size: 17px; font-weight: 700; margin: 30px 2px 12px; }
+
+/* ---- home ---- */
+.next { background: linear-gradient(155deg, rgba(124, 234, 240, 0.22), rgba(98, 180, 242, 0.08) 60%); }
+.next .day { font-size: 36px; line-height: 1.15; font-weight: 750; margin: 6px 0 2px; }
+.next .time { font-size: 18px; }
+.next .label { color: #eaf4fd; }
+.row-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px;
+  text-align: left; border: 0; background: none; padding: 10px 0; }
+section .row-btn { border-top: 1px solid var(--line); }
+section .row-btn:first-of-type { margin-top: 16px; }
+section .row-btn:last-child { margin-bottom: -12px; }
+.grow { flex: 1; min-width: 0; }
+.do { font-size: 20px; font-weight: 700; }
+.amt { font-size: 20px; font-weight: 700; white-space: nowrap; }
+.chev { flex: none; opacity: 0.8; }
+
+.trade { display: block; width: 100%; text-align: left; }
+.trade-head { display: flex; align-items: flex-start; gap: 12px; }
+.sym { font-size: 24px; font-weight: 750; line-height: 1.2; }
+.name { font-size: 15px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trade.is-over { opacity: 0.62; }
+.pill { flex: none; font-size: 14px; font-weight: 650; padding: 4px 11px; border-radius: 99px;
+  color: var(--c); background: color-mix(in srgb, var(--c) 17%, transparent); }
+.good { --c: var(--good); } .warn { --c: var(--warn); } .bad { --c: var(--bad); } .calm { --c: var(--ink-2); }
+.track { display: grid; grid-template-columns: 0.9fr 1.3fr 0.8fr; margin-top: 18px; }
+.track div { position: relative; padding-top: 20px; font-size: 15px; color: var(--ink-2); line-height: 1.35; }
+.track div::before { content: ""; position: absolute; left: 0; top: 2px; width: 11px; height: 11px;
+  border-radius: 50%; border: 2px solid var(--ink-2); }
+.track div::after { content: ""; position: absolute; left: 20px; right: 8px; top: 7px; height: 2px;
+  background: var(--line); }
+.track div:last-child::after { display: none; }
+.track .done::before { background: var(--good); border-color: var(--good); }
+.track .done::after { background: var(--good); }
+.track .now { color: var(--ink); font-weight: 650; }
+.track .now::before { background: var(--cyan); border-color: var(--cyan);
+  box-shadow: 0 0 0 5px rgba(124, 234, 240, 0.22); }
+
+/* ---- one trade ---- */
+.title { margin: 6px 0 18px; }
+.title h1 { font-size: 34px; line-height: 1.15; font-weight: 750; }
+.title p { color: var(--ink-2); font-size: 16px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-bottom: 20px;
+  background: var(--glass-2); border: 1px solid var(--line); border-radius: 14px; }
+.tabs button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 16px; }
+.tabs [aria-selected="true"] { background: rgba(255, 255, 255, 0.92); color: #143158; font-weight: 700; }
+
+.banner { display: flex; gap: 12px; border-color: color-mix(in srgb, var(--c) 55%, transparent);
+  background: color-mix(in srgb, var(--c) 13%, transparent); padding: 15px 18px; }
+.banner b { color: var(--c); display: block; }
+.banner p { font-size: 15px; }
+.mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: 16px; line-height: 1; background: var(--c); color: #12233f; }
+
+.step h2 { font-size: 22px; font-weight: 750; display: flex; align-items: center; gap: 12px; }
+.num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 16px; font-weight: 750; background: var(--cyan); color: #12233f; }
+.step .when { font-size: 18px; margin: 10px 0 4px; }
+.field { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+.field:first-of-type { margin-top: 16px; }
+.big { font-size: 29px; line-height: 1.2; font-weight: 750; overflow-wrap: anywhere; }
+.big.words { font-size: 21px; }
+.sub { font-size: 15px; color: var(--ink-2); margin-top: 2px; }
+.copy { flex: none; min-width: 84px; min-height: 46px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.12); font-size: 16px; font-weight: 650; }
+.copy.ok { background: var(--good); color: #12233f; border-color: transparent; }
+.hint { font-size: 16px; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.step form { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.step label { display: block; font-size: 16px; margin-bottom: 8px; }
+.price { display: flex; align-items: center; background: var(--glass-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 0 14px; }
+.price:focus-within { border-color: var(--cyan); }
+.price input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; outline: 0;
+  font-size: 24px; font-weight: 700; padding-left: 6px; }
+.price input::placeholder { color: rgba(211, 227, 243, 0.55); font-weight: 400; }
+.err { color: var(--bad); font-size: 15px; min-height: 22px; margin-top: 6px; }
+.main-btn { width: 100%; min-height: 54px; margin-top: 12px; border: 0; border-radius: 14px;
+  background: var(--cyan); color: #12233f; font-size: 18px; font-weight: 750; }
+.plain-btn { width: 100%; min-height: 48px; margin-top: 6px; border: 0; background: none;
+  color: var(--ink-2); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+.step.is-small { display: flex; align-items: center; gap: 14px; padding: 15px 20px; background: none; }
+.step.is-small .num { background: none; border: 2px solid var(--line); color: var(--ink-2); }
+.step.is-small.is-done .num { background: var(--good); border-color: var(--good); color: #12233f; }
+.step.is-small b { font-size: 17px; }
+.undo { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2);
+  font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- checks ---- */
+.check { display: flex; gap: 14px; }
+.check h3 { font-size: 18px; margin-bottom: 4px; }
+.check p { color: var(--ink-2); font-size: 16px; }
+details { border-top: 1px solid var(--line); margin-top: 26px; }
+details + details { margin-top: 0; }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { list-style: none; min-height: 58px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 18px; font-weight: 650; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0 0; border: solid var(--ink-2);
+  border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.item { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.item b { font-size: 16px; font-weight: 600; }
+.item span { font-size: 14px; font-weight: 700; color: var(--c); }
+.item p { grid-column: 1 / -1; font-size: 15px; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* ---- statistics ---- */
+.won { display: flex; align-items: center; gap: 20px; }
+.won svg { flex: none; }
+.won .big { font-size: 32px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.tiles .card { margin: 0; padding: 16px 18px; }
+.tiles .big { font-size: 26px; }
+.up { color: var(--good); } .down { color: var(--bad); }
+.chart { display: block; width: 100%; height: auto; margin-top: 14px; }
+.chart text { font: 500 12px -apple-system, Roboto, "Segoe UI", sans-serif; fill: var(--ink-2); }
+.pairs h3 { font-size: 15px; color: var(--ink-2); font-weight: 600; margin: 14px 0 2px; }
+.pair { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.pair b { white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 14px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); padding: 8px 0; }
+td { padding: 10px 0; border-top: 1px solid var(--line); }
+th:last-child, td:last-child { text-align: right; font-weight: 700; }
+
+.empty { text-align: center; padding: 44px 24px; }
+.empty h2 { font-size: 22px; margin-bottom: 8px; }
+.empty p { color: var(--ink-2); }
+.empty input { width: 100%; height: 54px; margin-top: 20px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--glass-2); font-size: 16px; }
+@media (max-width: 350px) { main { padding-left: 14px; padding-right: 14px; } .big { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+'use strict';
+/* ---------------------------------------------------------------- basics --- */
+const RO = 'Europe/Bucharest';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+const usd = (v) => (num(v) ? `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—');
+const lei = (v) => `${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} lei`;
+const pct = (v) => (num(v) ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—');
+const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+const roDate = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: RO }).format(t);   // 2027-01-04
+const roTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: RO, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const day = (iso, long) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short' })
+  .format(new Date(`${iso}T00:00:00Z`)).replace(',', '');
+const dayMonth = (iso) => day(iso).split(' ').slice(1).join(' ');
+const hours = (slot) => `${roTime(slot.from)} – ${roTime(slot.to)}`;
+const daysTo = (iso) => Math.round((Date.parse(iso) - Date.parse(roDate(new Date()))) / 864e5);
+function away(iso) {
+  const n = daysTo(iso);
+  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? `in ${n} days` : `${plural(-n, 'day')} ago`;
+}
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 60 * 20) return `${Math.round(m / 60)} h ago`;
+  return `${dayMonth(roDate(new Date(iso)))}, ${roTime(iso)}`;
+}
+
+const store = {
+  get(k) { try { return localStorage.getItem(`tq-phone-${k}`); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(`tq-phone-${k}`, v); } catch (_) { /* private mode: still works, forgets */ } },
+};
+const LOGO = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><g fill="#fff" opacity=".45"><circle cx="8" cy="8" r="2.4"/><circle cx="24" cy="8" r="2.4"/><circle cx="24" cy="16" r="2.4"/><circle cx="8" cy="24" r="2.4"/><circle cx="16" cy="24" r="2.4"/></g><path d="M8 16C10.6 16 12.4 8 16 8C19.8 8 19.6 13.6 16 16C13.2 18 18.8 20.6 24 24" fill="none" stroke="#7ceaf0" stroke-width="1.8" stroke-linecap="round"/><g fill="#7ceaf0"><circle cx="16" cy="8" r="2.8"/><circle cx="8" cy="16" r="2.8"/><circle cx="24" cy="24" r="2.8"/></g></svg>';
+const ICON = {
+  reload: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4.5V11h-6.5"/></svg>',
+  back: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  chev: '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+};
+
+/* ------------------------------------------------------------------ data --- */
+const view = { trades: null, sent: null, problem: null, busy: false, id: null, tab: 'order', open: new Set() };
+let marks = {};                         // what was done, on this phone only: id -> {paid, stop, sold, skipped}
+try { marks = JSON.parse(store.get('marks')) || {}; } catch (_) { /* start clean */ }
+
+function mark(id, change) {
+  marks[id] = { ...marks[id], ...change };
+  store.set('marks', JSON.stringify(marks));
+}
+
+function readKey() {
+  const k = decodeURIComponent(location.hash.slice(1));
+  if (/^[\w-]{22}$/.test(k)) { store.set('key', k); return k; }
+  return store.get('key');
+}
+
+function sources() {
+  if (!location.hostname.endsWith('.github.io')) return [['/api/gonogo/phone/trades.json', {}]];
+  const owner = location.hostname.split('.')[0], repo = location.pathname.split('/')[1];
+  return [
+    // immediate, but limited to 60 reads an hour per network
+    [`https://api.github.com/repos/${owner}/${repo}/contents/trades.json?ref=data`, { headers: { Accept: 'application/vnd.github.raw+json' } }],
+    // no limit, up to five minutes behind
+    [`https://raw.githubusercontent.com/${owner}/${repo}/data/trades.json`, {}],
+  ];
+}
+
+const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+async function decrypt(blob, key) {
+  const k = await crypto.subtle.importKey('raw', bytes(key), 'AES-GCM', false, ['decrypt']);
+  const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(blob.iv) }, k, bytes(blob.data));
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+
+function accept(data) {
+  if (view.sent && data.sent < view.sent) return;     // the slower source is behind
+  view.trades = data.trades; view.sent = data.sent;
+}
+
+let lastLoad = 0;
+async function load() {
+  const key = readKey();
+  if (!key) { view.problem = 'key'; render(); return; }
+  if (view.busy) return;
+  view.busy = true; lastLoad = Date.now();
+  document.querySelector('.reload')?.classList.add('busy');
+  let blob = null;
+  for (const [url, opt] of sources()) {
+    try {
+      const r = await fetch(url, { cache: 'no-store', ...opt });
+      if (r.ok) { blob = await r.json(); break; }
+    } catch (_) { /* next source */ }
+  }
+  if (!blob) view.problem = 'offline';
+  else {
+    try {
+      accept(await decrypt(blob, key));
+      store.set('blob', JSON.stringify(blob));
+      view.problem = null;
+    } catch (_) { view.problem = 'wrong'; }
+  }
+  view.busy = false;
+  render();
+}
+
+/* ------------------------------------------------- where each trade stands --- */
+function stage(t) {
+  const m = marks[t.id] || {}, now = Date.now();
+  if (m.skipped) return 'skipped';
+  if (m.sold) return 'sold';
+  if (!m.paid) return now > Date.parse(t.sell.to) ? 'gone' : 'buy';
+  if (!m.stop && num(t.stop_pct)) return 'stop';
+  return 'sell';
+}
+const words = (t) => (t.short
+  ? { buy: 'Sell short', bought: 'Sold short', sell: 'Buy back', sold: 'Bought back', stop: 'Buy Stop', side: 'above', move: 'up' }
+  : { buy: 'Buy', bought: 'Bought', sell: 'Sell', sold: 'Sold', stop: 'Sell Stop', side: 'below', move: 'down' });
+const stopPrice = (t, from) => from * (1 + (t.short ? 1 : -1) * t.stop_pct / 100);
+
+/* May it be bought? Only a passing check counts, and on the day it has to be that day's. */
+function permission(t) {
+  if (missed(t)) return { cls: 'warn', icon: '?', short: 'Was it bought?', title: 'The buying day has passed', text: 'Do not place it now. If it was bought, type the price below. If not, mark it as skipped.' };
+  const c = t.check, today = roDate(new Date());
+  const when = c.at ? `Checked ${ago(c.at)}.` : '';
+  if (c.verdict === 'NO-GO') return { cls: 'bad', icon: '✕', short: 'Do not buy', title: 'Do not place this order', text: `${c.reason || 'The latest check no longer allows it'}. ${when}` };
+  if (c.verdict !== 'GO') return { cls: 'warn', icon: '!', short: 'Not ready', title: 'Wait before placing this order', text: `A check is still open in TrendQuant. ${when}` };
+  if (t.buy.date <= today && (!c.at || roDate(new Date(c.at)) < t.buy.date)) {
+    return { cls: 'warn', icon: '!', short: 'Check today', title: 'Needs a check today', text: `Press Verify in TrendQuant before placing it. ${when}` };
+  }
+  return { cls: 'good', icon: '✓', short: 'Checks passed', title: 'Every check passed', text: when };
+}
+
+/* ------------------------------------------------------------------ home --- */
+function homeHtml() {
+  const list = view.trades.filter((t) => stage(t) !== 'gone');
+  const live = list.filter((t) => !['sold', 'skipped'].includes(stage(t)));
+  const over = list.filter((t) => !live.includes(t));
+  if (!list.length) {
+    return head() + '<section class="card empty"><h2>No trades to place</h2><p>A trade shows up here as soon as it is logged as GO in TrendQuant.</p></section>';
+  }
+  const steps = live.map((t) => {
+    const s = stage(t);
+    const slot = s === 'sell' ? t.sell : t.buy;
+    return { t, s, slot, key: s === 'stop' ? '0' : slot.date };
+  }).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // a buying day nobody confirmed is a question, and must not stand in front of
+  // the order that has to be placed now
+  const late = steps.filter((x) => x.s === 'buy' && missed(x.t)), due = steps.filter((x) => !late.includes(x));
+  const first = due.filter((x) => x.key === (due[0] || {}).key);
+  return head() + (first.length ? nextHtml(first) : '') + (late.length ? lateHtml(late) : '') +
+    (live.length ? `<h2 class="section">Your trades</h2>${live.map(tradeHtml).join('')}` : '') +
+    (over.length ? `<h2 class="section">Finished</h2>${over.map(tradeHtml).join('')}` : '');
+}
+
+function head() {
+  const note = !view.sent ? '' : view.problem === 'offline' ? `No connection. Showing the trades from ${ago(view.sent)}`
+    : view.busy ? 'Looking for changes…' : `Up to date, last change ${ago(view.sent)}`;
+  return `<header class="top"><span class="brand">${LOGO}TrendQuant</span>` +
+    `<button class="icon-btn reload${view.busy ? ' busy' : ''}" data-do="reload" aria-label="Update now">${ICON.reload}</button></header>` +
+    `<p class="fresh">${esc(note)}</p>`;
+}
+
+const missed = (t) => Date.now() > Date.parse(t.buy.to);
+
+const lateHtml = (steps) => '<section class="card"><p class="do">Was it bought?</p>' +
+  '<p class="label">The buying day has passed and nothing was marked.</p>' + steps.map(({ t }) =>
+  `<button class="row-btn" data-open="${esc(t.id)}"><span class="grow do">${esc(t.symbol)}</span><span class="label">${day(t.buy.date)}</span>${ICON.chev}</button>`).join('') + '</section>';
+
+function nextHtml(steps) {
+  const { s, slot } = steps[0];
+  const line = ({ t, s: st }) => {
+    const w = words(t), p = st === 'buy' ? permission(t) : null;
+    const text = st === 'stop' ? `${w.stop} on ${esc(t.symbol)}` : `${st === 'buy' ? w.buy : w.sell} ${esc(t.symbol)}`;
+    const right = st === 'buy' ? (p.cls === 'good' ? `<span class="amt">${usd(t.usd)}</span>` : `<span class="pill ${p.cls}">${p.short}</span>`)
+      : st === 'stop' ? `<span class="amt">${usd(stopPrice(t, marks[t.id].paid))}</span>` : '<span class="label">all of it</span>';
+    return `<button class="row-btn" data-open="${esc(t.id)}"><span class="grow do">${text}</span>${right}${ICON.chev}</button>`;
+  };
+  return '<section class="card next">' + (s === 'stop'
+    ? '<p class="label">Next order</p><p class="day">Now</p><p class="time">right after buying</p>'
+    : `<p class="label">Next order</p><p class="day">${esc(day(slot.date))}</p>` +
+      `<p class="time">${hours(slot)}, ${away(slot.date)}</p>`) +
+    steps.map(line).join('') + '</section>';
+}
+
+function tradeHtml(t) {
+  const s = stage(t), p = permission(t), w = words(t), at = ['buy', 'stop', 'sell', 'sold'].indexOf(s);
+  const pill = s === 'buy' ? [p.cls, p.short] : s === 'stop' ? ['warn', 'Place the stop'] : s === 'sell' ? ['good', 'Bought'] : ['calm', s === 'sold' ? 'Sold' : 'Skipped'];
+  const st = (i) => (at > i ? 'done' : at === i ? 'now' : '');
+  return `<button class="card trade${at === 3 || at < 0 ? ' is-over' : ''}" data-open="${esc(t.id)}">` +
+    `<span class="trade-head"><span class="grow"><span class="sym">${esc(t.symbol)}</span><br><span class="name" style="display:block">${esc(t.name)}</span></span>` +
+    `<span class="pill ${pill[0]}">${pill[1]}</span></span>` +
+    (at < 0 ? '' : `<span class="track" style="display:grid"><div class="${st(0)}">${w.buy}<br>${dayMonth(t.buy.date)}</div>` +
+      `<div class="${st(1)}">${w.stop}<br>after buying</div><div class="${st(2)}">${w.sell}<br>${dayMonth(t.sell.date)}</div></span>`) +
+    '</button>';
+}
+
+/* ------------------------------------------------------------- one trade --- */
+function tradePage(t) {
+  const tab = (id, text) => `<button role="tab" id="tab-${id}" aria-selected="${view.tab === id}" data-tab="${id}">${text}</button>`;
+  return `<header class="top"><button class="icon-btn back" data-do="back" aria-label="Back to all trades">${ICON.back}</button><span class="label">All trades</span>` +
+    `<button class="icon-btn reload${view.busy ? ' busy' : ''}" data-do="reload" aria-label="Update now">${ICON.reload}</button></header>` +
+    `<div class="title"><h1>${esc(t.symbol)}</h1><p>${esc(t.name)}</p></div>` +
+    `<div class="tabs" role="tablist">${tab('order', 'Order')}${tab('checks', 'Checks')}${tab('stats', 'Statistics')}</div>` +
+    `<div role="tabpanel" aria-labelledby="tab-${view.tab}">${{ order: orderHtml, checks: checksHtml, stats: statsHtml }[view.tab](t)}</div>`;
+}
+
+const field = (label, value, sub, copy, cls = '') => `<div class="field"><div class="grow"><p class="label">${label}</p>` +
+  `<p class="big ${cls}">${value}</p>${sub ? `<p class="sub">${sub}</p>` : ''}</div>` +
+  (copy ? `<button class="copy" data-copy="${esc(copy)}" aria-label="Copy ${esc(label)}: ${esc(copy)}">Copy</button>` : '') + '</div>';
+const small = (n, title, sub, done, undo) => `<section class="card step is-small${done ? ' is-done' : ''}"><span class="num">${done ? '✓' : n}</span>` +
+  `<div class="grow"><b>${title}</b><p class="sub">${sub}</p></div>${undo ? `<button class="undo" data-undo="${undo}">Undo</button>` : ''}</section>`;
+
+function orderHtml(t) {
+  const s = stage(t), m = marks[t.id] || {}, w = words(t), p = permission(t);
+  const guess = num(t.price) && num(t.stop_pct) ? `, about ${usd(stopPrice(t, t.price))}` : '';
+  const sellLater = small(num(t.stop_pct) ? 3 : 2, `${w.sell} everything`, `${day(t.sell.date)}, ${hours(t.sell)}`);
+  if (s === 'skipped') return small(1, 'Skipped', 'This trade was not taken.', false, 'skipped');
+  if (s === 'buy') {
+    const started = t.buy.date <= roDate(new Date());
+    const banner = `<section class="card banner ${p.cls}"><span class="mark" aria-hidden="true">${p.icon}</span><div><b>${p.title}</b><p>${plain(p.text)}</p></div></section>`;
+    if (p.cls === 'bad' && !started) return banner;
+    return banner + `<section class="card step"><h2><span class="num">1</span>${w.buy}</h2>` +
+      `<p class="when"><b>${day(t.buy.date, true)}</b><br>${hours(t.buy)}, ${away(t.buy.date)}</p>` +
+      field('Search in XTB', esc(t.xtb), '', t.xtb) +
+      field('Amount', usd(t.usd), [num(t.ron) ? lei(t.ron) : '', num(t.shares) ? `about ${t.shares} shares` : ''].filter(Boolean).join(', '), num(t.usd) ? t.usd.toFixed(2) : '') +
+      (num(t.skip_pct) ? `<p class="hint">Skip it if the stock is ${w.move} more than <b>${t.skip_pct.toFixed(1)}%</b> that day, or if trading is halted.</p>` : '') +
+      (started ? '<form data-form="paid" novalidate><label for="paid">Price you paid for one share</label>' +
+        `<div class="price"><span>$</span><input id="paid" inputmode="decimal" autocomplete="off" placeholder="${num(t.price) ? t.price.toFixed(2) : '0.00'}"></div>` +
+        `<p class="err" id="paid-err" role="alert"></p><button class="main-btn">I ${w.bought.toLowerCase()} it</button></form>` +
+        '<button class="plain-btn" data-mark="skipped">I skipped this trade</button>' : '') + '</section>' +
+      (num(t.stop_pct) ? small(2, `Place a ${w.stop}`, `right after, ${t.stop_pct.toFixed(1)}% ${w.side} the price you paid${guess}`) : '') + sellLater;
+  }
+  const bought = small(1, `${w.bought} at ${usd(m.paid)}`, day(t.buy.date), true, s === 'stop' ? 'paid' : '');
+  if (s === 'stop') {
+    const sp = stopPrice(t, m.paid);
+    return bought + `<section class="card step"><h2><span class="num">2</span>Place a ${w.stop}</h2><p class="when">Now, right after buying</p>` +
+      field('Search in XTB', esc(t.xtb), '', t.xtb) +
+      field('Order type', w.stop, '', '', 'words') +
+      field('Price', usd(sp), `${t.stop_pct.toFixed(1)}% ${w.side} the ${usd(m.paid)} you paid`, sp.toFixed(2)) +
+      field('Volume', 'All your shares', 'the number XTB shows for this position', '', 'words') +
+      '<button class="main-btn" data-mark="stop">The stop is placed</button></section>' + sellLater;
+  }
+  const stopDone = num(t.stop_pct) ? small(2, `${w.stop} at ${usd(stopPrice(t, m.paid))}`, `${t.stop_pct.toFixed(1)}% ${w.side} your price`, true, s === 'sell' ? 'stop' : '') : '';
+  const n = num(t.stop_pct) ? 3 : 2;
+  if (s === 'sold') return bought + stopDone + small(n, w.sold, 'This trade is finished.', true, 'sold');
+  return bought + stopDone + `<section class="card step"><h2><span class="num">${n}</span>${w.sell} everything</h2>` +
+    `<p class="when"><b>${day(t.sell.date, true)}</b><br>${hours(t.sell)}, ${away(t.sell.date)}</p>` +
+    (num(t.stop_pct) ? field('First', `Cancel the ${w.stop}`, '', '', 'words') : '') +
+    field(num(t.stop_pct) ? 'Then' : 'Order', 'Close the whole position', 'whatever the price is', '', 'words') +
+    `<button class="main-btn" data-mark="sold">It is ${w.sold.toLowerCase()}</button>` +
+    (num(t.stop_pct) ? '<p class="hint" style="border:0">If the stop closed it earlier, press this as well.</p>' : '') + '</section>';
+}
+
+const STATUS = { ok: ['good', '✓'], warn: ['warn', '!'], ask: ['warn', '?'], stop: ['bad', '✕'] };
+const ITEM = { pass: ['good', 'OK'], warn: ['warn', 'Note'], pending: ['warn', 'Open'], veto: ['bad', 'Stop'], na: ['calm', 'On the day'] };
+
+function checksHtml(t) {
+  const c = t.check;
+  if (!c.questions.length) return '<section class="card empty"><h2>No checks on file</h2><p>They are stored with every trade logged from now on.</p></section>';
+  return c.questions.map((q) => {
+    const [cls, icon] = STATUS[q.status] || STATUS.warn;
+    return `<section class="card check ${cls}"><span class="mark" aria-hidden="true">${icon}</span><div><h3>${esc(q.title)}</h3><p>${plain(q.text)}</p></div></section>`;
+  }).join('') + more('items', 'Every check', c.items.map((i) => {
+    const [cls, word] = ITEM[i.status] || ITEM.na;
+    return `<div class="item ${cls}"><b>${esc(i.name)}</b><span>${word}</span>${i.detail ? `<p>${plain(i.detail)}</p>` : ''}</div>`;
+  }).join('')) + (c.at ? `<p class="fresh" style="margin-top:20px">Checked ${esc(ago(c.at))}</p>` : '');
+}
+
+const more = (id, title, body) => `<details data-d="${id}"${view.open.has(id) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+
+const P = pct, X = (v) => (num(v) ? (v >= 999 ? '∞' : v.toFixed(2)) : '—'), U = (v) => (num(v) ? `${v.toFixed(2)}%` : '—'), N = (v) => (num(v) ? String(v) : '—');
+const GROUPS = [
+  ['Return', [['avgret', 'Average return', P], ['medret', 'Median return', P], ['ann', 'Annual return', P], ['annrest', 'Annualized / rest', P], ['cagr', 'CAGR', P], ['expectancy', 'Expectancy', P]]],
+  ['Risk and performance', [['winrate', 'Win rate', (v) => (num(v) ? `${v.toFixed(1)}%` : '—')], ['pf', 'Profit factor', X], ['mdd', 'Max drawdown', P], ['sharpe', 'Sharpe ratio', X], ['sortino', 'Sortino ratio', X], ['calmar', 'Calmar ratio', X], ['recovery', 'Recovery factor', X], ['var95', 'VaR 95%', P], ['ulcer', 'Ulcer index', U], ['std', 'Std deviation', U], ['vol', 'Volatility', U], ['awl', 'Avg win / loss', X]]],
+  ['Gains and losses', [['avgwin', 'Average win', P], ['avgloss', 'Average loss', P], ['maxwin', 'Max profit', P], ['maxloss', 'Max loss', P], ['winstreak', 'Wins in a row, at most', N], ['lossstreak', 'Losses in a row, at most', N]]],
+  ['During the trade', [['mfe', 'Best point, average', P], ['mfemed', 'Best point, median', P], ['mfe90', 'Best point, 90th percentile', P], ['mae', 'Worst point, average', P], ['maemed', 'Worst point, median', P], ['mae90', 'Worst point, 90th percentile', P]]],
+];
+
+function statsHtml(t) {
+  const s = t.stats;
+  if (!s) return '<section class="card empty"><h2>No statistics</h2><p>They could not be computed for this trade.</p></section>';
+  const share = s.n ? s.wins / s.n : 0, R = 38, C = 2 * Math.PI * R;
+  const worst = Math.min(...s.years.map((y) => y.r));
+  const tile = (label, v, cls = '') => `<div class="card"><p class="label">${label}</p><p class="big ${cls}">${v}</p></div>`;
+  return `<section class="card won"><svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Won ${s.wins} of ${s.n} years">` +
+    `<circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="13"/>` +
+    `<circle cx="48" cy="48" r="${R}" fill="none" stroke="#7ceaf0" stroke-width="13" stroke-dasharray="${share * C} ${C}" transform="rotate(-90 48 48)"/>` +
+    `<text x="48" y="55" text-anchor="middle" fill="#fff" font-size="20" font-weight="700">${Math.round(share * 100)}%</text></svg>` +
+    `<div><p class="big">${s.wins} of ${s.n}</p><p class="label">years with a gain</p></div></section>` +
+    `<div class="tiles">${tile('Average', pct(s.m.avgret), tone(s.m.avgret))}${tile('Worst year', pct(worst), tone(worst))}` +
+    `${num(s.score) ? tile('Perf. score', Math.round(s.score)) : ''}${num(s.irs) ? tile('Robustness', Math.round(s.irs)) : ''}</div>` +
+    curveHtml(t) + yearsHtml(t) +
+    more('all', 'All statistics', `<div class="pairs">${GROUPS.map(([g, rows]) => `<h3>${g}</h3>` + rows.map(([k, l, f]) => `<div class="pair"><span>${l}</span><b>${f(s.m[k])}</b></div>`).join('')).join('')}</div>`) +
+    more('years', 'Every year', `<table><thead><tr><th>Bought</th><th>Sold</th><th>Return</th></tr></thead><tbody>${s.years.slice().reverse().map((y) =>
+      `<tr><td>${esc(dated(y.s))}</td><td>${esc(dated(y.e))}</td><td class="${tone(y.r)}">${pct(y.r)}</td></tr>`).join('')}</tbody></table>`);
+}
+const plain = (s) => esc(s).replace(/\b\d{4}-\d\d-\d\d\b/g, (d) => `${dayMonth(d)} ${d.slice(0, 4)}`);
+const dated = (d) => (/^\d{4}-\d\d-\d\d/.test(d) ? `${dayMonth(d.slice(0, 10))} ${d.slice(0, 4)}` : d);
+
+/* The average year, with the traded window lit. A window across New Year is two pieces. */
+function curveHtml(t) {
+  const s = t.stats, v = s.curve, W = 330, H = 150, B = 20;
+  const lo = Math.min(...v), hi = Math.max(...v), x = (i) => (i / (v.length - 1)) * W;
+  const y = (q) => 6 + (1 - (q - lo) / ((hi - lo) || 1)) * (H - 12);
+  const path = (a, b) => { let d = ''; for (let i = a; i <= b; i++) d += `${d ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v[i]).toFixed(1)}`; return d; };
+  const parts = s.from == null || s.to == null ? [] : s.from < s.to ? [[s.from, s.to]] : [[s.from, v.length - 1], [0, s.to]];
+  const months = [['Jan', 0], ['Apr', 90], ['Jul', 181], ['Oct', 273]];
+  return '<section class="card"><p class="label">Average year, with this trade marked</p>' +
+    `<svg class="chart" viewBox="0 0 ${W} ${H + B}" role="img" aria-label="Seasonal curve over the year with the traded window marked">` +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ceaf0" stop-opacity=".6"/><stop offset="1" stop-color="#62b4f2" stop-opacity=".12"/></linearGradient></defs>' +
+    months.map(([m, i]) => `<path d="M${x(i)} 0V${H}" stroke="rgba(190,224,255,.16)"/><text x="${x(i) + (i ? 0 : 1)}" y="${H + 15}" text-anchor="${i ? 'middle' : 'start'}">${m}</text>`).join('') +
+    parts.map(([a, b]) => `<path d="${path(a, b)}L${x(b).toFixed(1)} ${H}L${x(a).toFixed(1)} ${H}Z" fill="url(#g)"/>`).join('') +
+    `<path d="${path(0, v.length - 1)}" fill="none" stroke="rgba(211,227,243,.75)" stroke-width="1.8" stroke-linejoin="round"/>` +
+    parts.map(([a, b]) => `<path d="${path(a, b)}" fill="none" stroke="#7ceaf0" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>`).join('') + '</svg></section>';
+}
+
+function yearsHtml(t) {
+  const ys = t.stats.years, W = 330, H = 130, top = Math.max(0, ...ys.map((q) => q.r)), low = Math.min(0, ...ys.map((q) => q.r));
+  const span = (top - low) || 1, w = W / ys.length, y = (q) => ((top - q) / span) * H;
+  const every = Math.ceil(ys.length / 8);
+  return `<section class="card"><p class="label">Return, year by year</p><svg class="chart" viewBox="0 0 ${W} ${H + 22}" role="img" aria-label="Return of the trade in each year">` +
+    ys.map((q, i) => `<rect x="${(i * w + w * 0.16).toFixed(1)}" y="${Math.min(y(q.r), y(0)).toFixed(1)}" width="${(w * 0.68).toFixed(1)}" height="${Math.max(1.5, Math.abs(y(q.r) - y(0))).toFixed(1)}" rx="2" fill="${q.r < 0 ? '#ffa3ad' : '#82e8b4'}"/>` +
+      ((ys.length - 1 - i) % every ? '' : `<text x="${(i * w + w / 2).toFixed(1)}" y="${H + 17}" text-anchor="middle">${String(q.y).slice(2)}</text>`)).join('') +
+    `<path d="M0 ${y(0).toFixed(1)}H${W}" stroke="rgba(211,227,243,.6)"/></svg></section>`;
+}
+
+/* ---------------------------------------------------------------- screen --- */
+function render() {
+  const app = document.getElementById('app'), typing = document.activeElement && document.activeElement.id === 'paid';
+  if (typing && view.id) return;                         // never under somebody's fingers
+  if (view.problem === 'key' || view.problem === 'wrong') {
+    app.innerHTML = `<header class="top"><span class="brand">${LOGO}TrendQuant</span></header><section class="card empty"><h2>${view.problem === 'key' ? 'Open the full link' : 'This link does not open the trades'}</h2>` +
+      '<p>Use the link from Go-NoGo, Phone page, Copy link. You can also paste it here.</p>' +
+      '<input id="link" aria-label="Link from TrendQuant" placeholder="Paste the link" autocapitalize="off" autocomplete="off" spellcheck="false"></section>';
+    return;
+  }
+  if (!view.trades) {
+    app.innerHTML = view.problem === 'offline'
+      ? `${head()}<section class="card empty"><h2>No connection</h2><p>The trades appear as soon as the phone is online.</p></section>`
+      : `<header class="top"><span class="brand">${LOGO}TrendQuant</span></header><p class="fresh">Opening…</p>`;
+    return;
+  }
+  const t = view.trades.find((x) => x.id === view.id);
+  if (view.id && !t) view.id = null;                     // removed from the Journal meanwhile
+  app.innerHTML = t ? tradePage(t) : homeHtml();
+}
+
+function openTrade(id) {
+  view.id = id; view.tab = 'order'; view.open.clear();
+  history.pushState({ id }, '');
+  render(); window.scrollTo(0, 0);
+}
+
+async function copy(btn) {
+  const text = btn.dataset.copy;
+  try { await navigator.clipboard.writeText(text); } catch (_) {
+    const i = document.createElement('textarea');
+    i.value = text; document.body.append(i); i.select(); document.execCommand('copy'); i.remove();
+  }
+  btn.textContent = 'Copied'; btn.classList.add('ok');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1600);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.open) openTrade(b.dataset.open);
+  else if (b.dataset.do === 'back') history.back();
+  else if (b.dataset.do === 'reload') load();
+  else if (b.dataset.tab) { view.tab = b.dataset.tab; render(); document.getElementById(`tab-${view.tab}`).focus({ preventScroll: true }); }
+  else if (b.dataset.copy) copy(b);
+  else if (b.dataset.mark) { mark(view.id, { [b.dataset.mark]: true }); render(); window.scrollTo(0, 0); }
+  else if (b.dataset.undo) { mark(view.id, { [b.dataset.undo]: null }); render(); }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = view.trades.find((x) => x.id === view.id), input = document.getElementById('paid');
+  const v = Number(input.value.trim().replace(/[$\s]/g, '').replace(',', '.'));
+  // a slipped digit here would put the stop at a wrong price
+  const far = num(t.price) && (v > t.price * 1.5 || v < t.price * 0.5);
+  if (!(v > 0) || (far && input.dataset.sure !== input.value)) {
+    input.dataset.sure = input.value;
+    document.getElementById('paid-err').textContent = !(v > 0) ? 'Type the price, for example 202.79'
+      : `That is far from the last price, ${usd(t.price)}. If it is right, press again.`;
+    input.focus(); return;
+  }
+  input.blur(); mark(view.id, { paid: v }); render(); window.scrollTo(0, 0);
+});
+document.addEventListener('toggle', (e) => {
+  const d = e.target.dataset && e.target.dataset.d;
+  if (d) view.open[e.target.open ? 'add' : 'delete'](d);
+}, true);
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'link') return;
+  const m = e.target.value.match(/#([\w-]{22})\s*$/) || e.target.value.match(/^\s*([\w-]{22})\s*$/);
+  if (m) { location.hash = m[1]; view.problem = null; load(); }
+});
+window.addEventListener('popstate', (e) => { view.id = (e.state && e.state.id) || null; render(); });
+
+/* Kept up to date: on opening, on coming back to it, and every 3 minutes while it is on screen. */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastLoad > 15000) load(); });
+window.addEventListener('online', load);
+setInterval(() => { if (!document.hidden) (Date.now() - lastLoad > 170000 ? load() : render()); }, 60000);
+
+(async function start() {
+  if (history.state) history.replaceState(null, '');
+  const saved = store.get('blob'), key = readKey();
+  render();
+  if (saved && key) { try { accept(await decrypt(JSON.parse(saved), key)); render(); } catch (_) { /* another link */ } }
+  load();
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+  // An iPhone keeps a home-screen page apart from Safari, so its icon must open the
+  // full link; a manifest would replace that link with its own address.
+  if (!ios) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'manifest.webmanifest' }));
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
