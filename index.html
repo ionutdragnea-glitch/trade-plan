@@ -412,6 +412,9 @@ function tradePage(t) {
 const field = (label, value, sub, copy, cls = '') => `<div class="field"><div class="grow"><p class="label">${label}</p>` +
   `<p class="big ${cls}">${value}</p>${sub ? `<p class="sub">${sub}</p>` : ''}</div>` +
   (copy ? `<button class="copy" data-copy="${esc(copy)}" aria-label="Copy ${esc(label)}: ${esc(copy)}">Copy</button>` : '') + '</div>';
+// XTB lists both under one symbol. The costs are worked out for the real share,
+// bought as a fraction; only a short needs the CFD.
+const kind = (t) => (t.short ? 'Choose the CFD, marked <b>STC CFD</b>' : 'Choose the real stock, marked <b>STC</b>, not the CFD');
 const small = (n, title, sub, done, undo) => `<section class="card step is-small${done ? ' is-done' : ''}"><span class="num">${done ? '✓' : n}</span>` +
   `<div class="grow"><b>${title}</b><p class="sub">${sub}</p></div>${undo ? `<button class="undo" data-undo="${undo}">Undo</button>` : ''}</section>`;
 
@@ -426,7 +429,7 @@ function orderHtml(t) {
     if (p.cls === 'bad' && !started) return banner;
     return banner + `<section class="card step"><h2><span class="num">1</span>${w.buy}</h2>` +
       `<p class="when"><b>${day(t.buy.date, true)}</b><br>${hours(t.buy)}, ${away(t.buy.date)}</p>` +
-      field('Search in XTB', esc(t.xtb), '', t.xtb) +
+      field('Search in XTB', esc(t.xtb), kind(t), t.xtb) +
       field('Amount', usd(t.usd), [num(t.ron) ? lei(t.ron) : '', num(t.shares) ? `about ${t.shares} shares` : ''].filter(Boolean).join(', '), num(t.usd) ? t.usd.toFixed(2) : '') +
       (num(t.skip_pct) ? `<p class="hint">Skip it if the stock is ${w.move} more than <b>${t.skip_pct.toFixed(1)}%</b> that day, or if trading is halted.</p>` : '') +
       (started ? '<form data-form="paid" novalidate><label for="paid">Price you paid for one share</label>' +
@@ -439,7 +442,7 @@ function orderHtml(t) {
   if (s === 'stop') {
     const sp = stopPrice(t, m.paid);
     return bought + `<section class="card step"><h2><span class="num">2</span>Place a ${w.stop}</h2><p class="when">Now, right after buying</p>` +
-      field('Search in XTB', esc(t.xtb), '', t.xtb) +
+      field('Search in XTB', esc(t.xtb), kind(t), t.xtb) +
       field('Order type', w.stop, '', '', 'words') +
       field('Price', usd(sp), `${t.stop_pct.toFixed(1)}% ${w.side} the ${usd(m.paid)} you paid`, sp.toFixed(2)) +
       field('Volume', 'All your shares', 'the number XTB shows for this position', '', 'words') +
